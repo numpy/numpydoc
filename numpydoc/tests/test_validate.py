@@ -630,7 +630,7 @@ class GoodDocStrings:
         >>> result = 1 + 1
         """
 
-    def parameter_with_wrong_types_as_substrings(self, a, b, c, d, e, f):
+    def parameter_with_wrong_types_as_substrings(self, a, b, c, d, e, f, g):
         r"""
         Ensure PR06 doesn't fail when non-preferable types are substrings.
 
@@ -653,6 +653,8 @@ class GoodDocStrings:
            Some text.
         f : boolClass
            Some text.
+        g : npt.NDArray[np.floating | np.integer]
+           An array of floating-point or integer values.
 
         See Also
         --------
@@ -1046,7 +1048,7 @@ class BadParameters:
 
         Parameters
         ----------
-        kind : list of boolean, integer, float or string
+        kind : list of boolean, integer, np.integer, float or string
             Foo bar baz.
         """
 
