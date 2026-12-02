@@ -231,7 +231,7 @@ class Validator:
 
     @property
     def name(self):
-        return ".".join([self.obj.__module__, self.obj.__name__])
+        return f"{self.obj.__module__}.{self.obj.__name__}"
 
     @staticmethod
     def _load_obj(name):

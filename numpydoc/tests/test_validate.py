@@ -61,7 +61,7 @@ def test_no_file():
 @pytest.mark.skipif(sys.version_info < (3, 14), reason="PEP 649 lazy annotations")
 def test_signature_params_with_typechecking_only_annotation():
     ns = {}
-    exec("def func(a, b=1, *args, **kwargs) -> OnlyUnderTypeChecking: ...", ns)
+    exec("def func(a, b=1, *args, **kwargs) -> OnlyUnderTypeChecking: ...", ns)  # noqa: S102
     assert Validator(get_doc_object(ns["func"])).signature_parameters == (
         "a",
         "b",
@@ -1442,10 +1442,10 @@ class TestValidator:
         base_path = "numpydoc.tests.test_validate"
 
         if klass:
-            base_path = ".".join([base_path, klass])
+            base_path = f"{base_path}.{klass}"
 
         if func:
-            base_path = ".".join([base_path, func])
+            base_path = f"{base_path}.{func}"
 
         return base_path
 
@@ -1546,8 +1546,10 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "sections_in_wrong_order",
                 (
-                    "Sections are in the wrong order. Correct order is: Parameters, "
-                    "See Also, Examples",
+                    (
+                        "Sections are in the wrong order. Correct order is: Parameters, "
+                        "See Also, Examples"
+                    ),
                 ),
             ),
             (
@@ -1559,8 +1561,10 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "directives_without_two_colons",
                 (
-                    "reST directives ['versionchanged', 'versionadded', "
-                    "'deprecated'] must be followed by two colons",
+                    (
+                        "reST directives ['versionchanged', 'versionadded', "
+                        "'deprecated'] must be followed by two colons"
+                    ),
                 ),
             ),
             (
@@ -1636,8 +1640,10 @@ class TestValidator:
                 "BadParameters",
                 "bad_colon_spacing",
                 (
-                    'Parameter "kind" requires a space before the colon '
-                    "separating the parameter name and type",
+                    (
+                        'Parameter "kind" requires a space before the colon '
+                        "separating the parameter name and type"
+                    ),
                 ),
             ),
             (
@@ -1710,8 +1716,10 @@ class TestValidator:
                 "BadReturns",
                 "named_single_return",
                 (
-                    "The first line of the Returns section should contain only the "
-                    "type, unless multiple values are being returned",
+                    (
+                        "The first line of the Returns section should contain only the "
+                        "type, unless multiple values are being returned"
+                    ),
                 ),
             ),
             (
@@ -1733,18 +1741,22 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "two_linebreaks_between_sections",
                 (
-                    "Double line break found; please use only one blank line to "
-                    "separate sections or paragraphs, and do not leave blank lines "
-                    "at the end of docstrings",
+                    (
+                        "Double line break found; please use only one blank line to "
+                        "separate sections or paragraphs, and do not leave blank lines "
+                        "at the end of docstrings"
+                    ),
                 ),
             ),
             (
                 "BadGenericDocStrings",
                 "linebreak_at_end_of_docstring",
                 (
-                    "Double line break found; please use only one blank line to "
-                    "separate sections or paragraphs, and do not leave blank lines "
-                    "at the end of docstrings",
+                    (
+                        "Double line break found; please use only one blank line to "
+                        "separate sections or paragraphs, and do not leave blank lines "
+                        "at the end of docstrings"
+                    ),
                 ),
             ),
         ],

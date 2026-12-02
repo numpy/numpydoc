@@ -373,7 +373,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for docstrings to ignore during validation
     if isinstance(config.numpydoc_validation_exclude, str):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude!r}]."
         )
@@ -386,7 +386,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for files to ignore during validation
     if isinstance(config.numpydoc_validation_exclude_files, str):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude_files must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude_files!r}]."
         )

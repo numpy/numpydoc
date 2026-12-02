@@ -144,6 +144,7 @@ PROJECTS: dict[str, Project] = {
         # has "name: type" parameter headers that numpydoc now warns about
         # (fixed upstream after 3.11.x).  Keep them visible but non-fatal.
         conf_append="""\
+import warnings
 warnings.filterwarnings(
     "default", message=r".*has no space before the colon", category=UserWarning
 )
