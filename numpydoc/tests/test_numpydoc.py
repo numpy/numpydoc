@@ -374,10 +374,18 @@ def test_mangle_skip_exclude_files(exclude_files, has_warnings):
     """
     Check that the regex expressions in numpydoc_validation_files_exclude
     are correctly used to skip checks on files that match the patterns.
+
+    Excluded files must still be rendered by numpydoc; only validation is skipped.
     """
 
     def process_something_noop_function():
-        """Process something."""
+        """Process something.
+
+        Returns
+        -------
+        None
+            Nothing.
+        """
 
     app = MockApp()
     app.config.numpydoc_validation_checks = {"all"}
@@ -394,14 +402,18 @@ def test_mangle_skip_exclude_files(exclude_files, has_warnings):
     logging.setup(app, status, warning)
 
     # Simulate a file that matches the exclude pattern
+    lines = process_something_noop_function.__doc__.split("\n")
     mangle_docstrings(
         app,
         "function",
         process_something_noop_function.__name__,
         process_something_noop_function,
         None,
-        process_something_noop_function.__doc__.split("\n"),
+        lines,
     )
+
+    # The docstring is rendered whether or not the file is excluded
+    assert ":Returns:" in lines
 
     # Are warnings generated?
     print(warning.getvalue())
