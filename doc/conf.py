@@ -10,7 +10,7 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 import os
 import sys
-from datetime import date
+from datetime import datetime, timezone
 
 from intersphinx_registry import get_intersphinx_mapping
 
@@ -26,7 +26,7 @@ os.environ["MPLBACKEND"] = "Agg"  # avoid tkinter import errors on rtfd.io
 # -- Project information -----------------------------------------------------
 
 project = "numpydoc"
-copyright = f"2019-{date.today().year}, numpydoc maintainers"
+copyright = f"2019-{datetime.now(tz=timezone.utc).year}, numpydoc maintainers"
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the

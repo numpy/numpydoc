@@ -199,8 +199,9 @@ def mangle_docstrings(app: SphinxApp, what, name, obj, options, lines):
         title_re = re.compile(pattern, re.IGNORECASE | re.DOTALL)
         lines[:] = title_re.sub("", u_NL.join(lines)).split(u_NL)
     else:
-        # Test the obj to find the module path, and skip the check if it's path is matched by
-        # numpydoc_validation_exclude_files
+        # Test the obj to find the module path, and skip validation (but not
+        # rendering) if its path is matched by numpydoc_validation_exclude_files
+        skip_validation = False
         if (
             app.config.numpydoc_validation_exclude_files
             and app.config.numpydoc_validation_checks
@@ -228,8 +229,7 @@ def mangle_docstrings(app: SphinxApp, what, name, obj, options, lines):
                 path = None
 
             if path and excluder and excluder.search(path):
-                # Skip validation for this object.
-                return
+                skip_validation = True
 
         try:
             doc = get_doc_object(
@@ -240,7 +240,7 @@ def mangle_docstrings(app: SphinxApp, what, name, obj, options, lines):
             logger.error("[numpydoc] While processing docstring for %r", name)
             raise
 
-        if app.config.numpydoc_validation_checks:
+        if app.config.numpydoc_validation_checks and not skip_validation:
             # If the user has supplied patterns to ignore via the
             # numpydoc_validation_exclude config option, skip validation for
             # any objs whose name matches any of the patterns
@@ -323,7 +323,9 @@ def setup(app: SphinxApp, get_doc_object_=get_doc_object):
 
     app.setup_extension("sphinx.ext.autosummary")
     app.connect("config-inited", update_config)
-    app.connect("autodoc-process-docstring", mangle_docstrings)
+    # Documented in install.rst: projects post-process our output by connecting
+    # their own handler at a higher priority, so do not change this lightly.
+    app.connect("autodoc-process-docstring", mangle_docstrings, priority=500)
     app.connect("autodoc-process-signature", mangle_signature)
     app.connect("doctree-read", relabel_references)
     app.connect("doctree-resolved", clean_backrefs)
@@ -373,7 +375,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for docstrings to ignore during validation
     if isinstance(config.numpydoc_validation_exclude, str):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude!r}]."
         )
@@ -386,7 +388,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for files to ignore during validation
     if isinstance(config.numpydoc_validation_exclude_files, str):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude_files must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude_files!r}]."
         )

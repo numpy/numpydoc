@@ -102,3 +102,20 @@ def test_reference(sphinx_app, html_file, expected_length):
     assert len(reference_list) == expected_length
     for ref in reference_list:
         assert "-" not in ref  # Bad reference if it contains "-" e.g. R1896e33633d5-1
+
+
+def test_process_docstring_priority(sphinx_app):
+    """Test that our docstring handler runs at the documented priority (500).
+
+    Projects such as SciPy post-process numpydoc's output by connecting their own
+    handler at a higher priority, as described in install.rst.
+    """
+    from numpydoc.numpydoc import mangle_docstrings
+
+    listeners = sphinx_app.events.listeners["autodoc-process-docstring"]
+    priorities = [
+        listener.priority
+        for listener in listeners
+        if listener.handler is mangle_docstrings
+    ]
+    assert priorities == [500]
