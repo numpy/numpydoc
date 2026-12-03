@@ -105,10 +105,13 @@ def test_reference(sphinx_app, html_file, expected_length):
 
 
 def test_process_docstring_priority(sphinx_app):
-    """Test that our docstring handler runs at the documented priority (500).
+    """Test that numpydoc renders docstrings at priority 500.
 
-    Projects such as SciPy post-process numpydoc's output by connecting their own
-    handler at a higher priority, as described in install.rst.
+    ``setup()`` connects ``mangle_docstrings`` to Sphinx's
+    ``autodoc-process-docstring`` event with an explicit priority of 500, and
+    install.rst documents that value. Projects such as SciPy rely on it: they
+    connect their own handler at a higher priority so that it changes the text
+    numpydoc produced. This test fails if the priority changes.
     """
     from numpydoc.numpydoc import mangle_docstrings
 

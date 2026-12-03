@@ -229,6 +229,12 @@ def test_parameter_missing_space_before_colon_warns():
     ],
 )
 def test_parameter_missing_space_before_colon_warns_variants(header):
+    """Test that headers missing the space before the colon warn.
+
+    The warning is "Parameter '...' has no space before the colon". It must fire
+    for every valid form of parameter name: comma-separated names, ``*args``,
+    ``**kwargs``, and a type followed by extra spaces.
+    """
     doc = f"""
     Parameters
     ----------
@@ -247,6 +253,13 @@ def test_parameter_missing_space_before_colon_warns_variants(header):
     ],
 )
 def test_parameter_prose_with_colon_does_not_warn(header):
+    """Test that prose in a Parameters section does not warn.
+
+    Some projects put notes in a Parameters section, such as ".. note:: ..." or
+    "Implementation note: ...". These contain ": " but are not parameter headers,
+    so they must not trigger the "Parameter '...' has no space before the colon"
+    warning. Turning all warnings into errors makes any warning fail the test.
+    """
     doc = f"""
     Parameters
     ----------

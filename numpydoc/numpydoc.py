@@ -323,8 +323,10 @@ def setup(app: SphinxApp, get_doc_object_=get_doc_object):
 
     app.setup_extension("sphinx.ext.autosummary")
     app.connect("config-inited", update_config)
-    # Documented in install.rst: projects post-process our output by connecting
-    # their own handler at a higher priority, so do not change this lightly.
+    # The priority is set explicitly (500 is Sphinx's default) because
+    # install.rst promises it: projects post-process numpydoc's output by
+    # connecting their own handler at a higher priority so that it runs after
+    # ours. Changing it would break them.
     app.connect("autodoc-process-docstring", mangle_docstrings, priority=500)
     app.connect("autodoc-process-signature", mangle_signature)
     app.connect("doctree-read", relabel_references)
@@ -375,6 +377,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for docstrings to ignore during validation
     if isinstance(config.numpydoc_validation_exclude, str):
+        # ValueError rather than TypeError to avoid breaking code that catches it
         raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude!r}]."
@@ -388,6 +391,7 @@ def update_config(app: SphinxApp, config=None):
 
     # Generate the regexp for files to ignore during validation
     if isinstance(config.numpydoc_validation_exclude_files, str):
+        # ValueError rather than TypeError to avoid breaking code that catches it
         raise ValueError(  # noqa: TRY004
             f"numpydoc_validation_exclude_files must be a container of strings, "
             f"e.g. [{config.numpydoc_validation_exclude_files!r}]."
