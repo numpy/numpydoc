@@ -220,7 +220,11 @@ class NumpyDocString(Mapping):
             else:
                 yield name, self._strip(data[2:])
 
-    # "name: type" or "x1, x2: type", optionally with leading * or **
+    # Matches a parameter line that is missing the space before its colon,
+    # such as "name: type" or "x1, x2: type". Each name may start with * or **
+    # so that "*args: tuple" and "*args, **kwargs: dict" also match. The star
+    # pattern appears twice: once for the first name and once for each name
+    # after a comma.
     _missing_colon_space_rgx = re.compile(r"^\*{0,2}\w+(\s*,\s*\*{0,2}\w+)*: ")
 
     def _parse_param_list(self, content, single_element_is_type=False):

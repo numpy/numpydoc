@@ -229,6 +229,14 @@ def test_parameter_missing_space_before_colon_warns():
     ],
 )
 def test_parameter_missing_space_before_colon_warns_variants(header):
+    """Test that a parameter line missing the space before its colon warns.
+
+    A parameter line is the ``name : type`` line that starts each entry in a
+    Parameters section. When it is written as ``name: type`` instead, numpydoc
+    warns "Parameter '...' has no space before the colon". The warning must fire
+    for every valid form of parameter name (comma-separated names, ``*args`` and
+    ``**kwargs``) and when extra spaces follow the colon.
+    """
     doc = f"""
     Parameters
     ----------
@@ -247,6 +255,13 @@ def test_parameter_missing_space_before_colon_warns_variants(header):
     ],
 )
 def test_parameter_prose_with_colon_does_not_warn(header):
+    """Test that prose in a Parameters section does not warn.
+
+    Some projects put notes in a Parameters section, such as ".. note:: ..." or
+    "Implementation note: ...". These contain ": " but are not parameter lines,
+    so they must not trigger the "Parameter '...' has no space before the colon"
+    warning. Turning all warnings into errors makes any warning fail the test.
+    """
     doc = f"""
     Parameters
     ----------
