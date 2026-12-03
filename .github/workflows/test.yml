@@ -13,6 +13,10 @@ on:
 jobs:
   test-oldsphinx:
     runs-on: ${{ matrix.os }}-latest
+    # These jobs usually finish in 1 to 3 minutes, but the apt-get step that
+    # installs TeX sometimes hangs for over an hour. 20 minutes leaves room for
+    # a slow but healthy run and stops a hung one early.
+    timeout-minutes: 20
     strategy:
       matrix:
         os: [Ubuntu]
@@ -65,6 +69,7 @@ jobs:
 
   test:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         os: ["ubuntu", "macos", "windows"]
@@ -115,6 +120,7 @@ jobs:
 
   prerelease:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         os: [ubuntu]
@@ -162,6 +168,7 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,6 +200,7 @@ jobs:
 
   test-sdist:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         os: [ubuntu]

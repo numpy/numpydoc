@@ -11,6 +11,7 @@ jobs:
   milestone_pr:
     name: attach to PR
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: scientific-python/attach-next-milestone-action@796cfa44ba1e1a9a4bce7896241d4612a3f06327
         with:
