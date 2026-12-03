@@ -220,7 +220,7 @@ class NumpyDocString(Mapping):
             else:
                 yield name, self._strip(data[2:])
 
-    # Matches a parameter header that is missing the space before its colon,
+    # Matches a parameter line that is missing the space before its colon,
     # such as "name: type" or "x1, x2: type". Each name may start with * or **
     # so that "*args: tuple" and "*args, **kwargs: dict" also match. The star
     # pattern appears twice: once for the first name and once for each name

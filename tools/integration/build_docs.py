@@ -141,7 +141,7 @@ PROJECTS: dict[str, Project] = {
         pre_build_cwd="doc",
         pre_build=(("sed", "-i", "-E", _MPL_SED, "missing-references.json"),),
         # conf.py turns every warning into an error. Released matplotlib
-        # (3.11.x and earlier) has "name: type" parameter headers, which trigger
+        # (3.11.x and earlier) has "name: type" parameter lines, which trigger
         # numpydoc's "has no space before the colon" warning; matplotlib fixed
         # them on its main branch. Keep the warnings visible but non-fatal.
         conf_append="""\
