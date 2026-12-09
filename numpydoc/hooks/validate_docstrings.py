@@ -18,6 +18,150 @@ from .. import docscrape, validate
 from .utils import find_project_root
 
 
+def _refers_to_name(node: ast.expr, name: str) -> bool:
+    """
+    Check whether an expression is ``name`` or a dotted name ending in it.
+
+    The check only looks at the name written in the source. The AST cannot
+    tell what that name is bound to, so an alias such as
+    ``from dataclasses import dataclass as dc`` is not recognized.
+
+    Parameters
+    ----------
+    node : ast.expr
+        The expression to inspect.
+    name : str
+        The name to look for, such as ``"dataclass"``.
+
+    Returns
+    -------
+    bool
+        Whether the expression is ``name`` or ``<module>.name``.
+    """
+    # ``dataclass``
+    if isinstance(node, ast.Name):
+        return node.id == name
+    # ``dataclasses.dataclass``: ``attr`` is the name after the last dot.
+    if isinstance(node, ast.Attribute):
+        return node.attr == name
+    return False
+
+
+def _is_dataclass_decorator(decorator: ast.expr) -> bool:
+    """
+    Check whether a decorator node refers to ``dataclass``.
+
+    Parameters
+    ----------
+    decorator : ast.expr
+        One entry of the ``decorator_list`` of a class definition.
+
+    Returns
+    -------
+    bool
+        Whether the decorator is ``dataclass`` or ``<module>.dataclass``,
+        either bare or called with arguments.
+    """
+    # A decorator with arguments, such as ``@dataclass(frozen=True)``, is a
+    # call. The thing being called is the same node a bare decorator would be.
+    if isinstance(decorator, ast.Call):
+        decorator = decorator.func
+    return _refers_to_name(decorator, "dataclass")
+
+
+def _is_class_var_annotation(annotation: ast.expr) -> bool:
+    """
+    Check whether an annotation marks a name as a class variable.
+
+    An annotation written as a string, such as ``"ClassVar[int]"``, is not
+    recognized, because the AST stores it as text and not as an expression.
+
+    Parameters
+    ----------
+    annotation : ast.expr
+        The annotation of an annotated assignment.
+
+    Returns
+    -------
+    bool
+        Whether the annotation is ``ClassVar`` or ``<module>.ClassVar``,
+        either bare or with a type in square brackets.
+    """
+    # ``ClassVar[int]`` is a subscript. The name in front of the brackets is
+    # the same node a bare ``ClassVar`` would be.
+    if isinstance(annotation, ast.Subscript):
+        annotation = annotation.value
+    return _refers_to_name(annotation, "ClassVar")
+
+
+def _is_field_without_init(value: ast.expr | None) -> bool:
+    """
+    Check whether the value of a field is ``field(..., init=False)``.
+
+    Only a literal ``False`` is recognized. If ``init`` is set to any other
+    expression, its value is not known without running the code, and the
+    field is assumed to be a parameter.
+
+    Parameters
+    ----------
+    value : ast.expr or None
+        The right-hand side of an annotated assignment, or None if the
+        assignment has no value.
+
+    Returns
+    -------
+    bool
+        Whether the value is a call to ``field`` or ``<module>.field`` with
+        the keyword argument ``init=False``.
+    """
+    if not (isinstance(value, ast.Call) and _refers_to_name(value.func, "field")):
+        return False
+    return any(
+        keyword.arg == "init"
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is False
+        for keyword in value.keywords
+    )
+
+
+def _dataclass_field_names(class_node: ast.ClassDef) -> tuple[str, ...]:
+    """
+    Get the names of the dataclass fields that are ``__init__`` parameters.
+
+    The ``dataclass`` decorator turns each annotated name in the class body
+    into a parameter of the generated ``__init__``, in the order the names
+    appear in the source. Class variables (``ClassVar``) and fields declared
+    with ``field(init=False)`` are the exceptions and are left out.
+
+    Parameters
+    ----------
+    class_node : ast.ClassDef
+        The class definition to read the fields from.
+
+    Returns
+    -------
+    tuple of str
+        The names of the ``__init__`` parameters in source order.
+    """
+    names = []
+    for child in class_node.body:
+        # ``x: int`` and ``x: int = 0`` are annotated assignments. Statements
+        # without an annotation, such as ``x = 0`` or a method, are not fields.
+        # The target of an annotated assignment in a class body is a plain
+        # name; the grammar also allows ``obj.attr: int`` and ``obj[key]: int``,
+        # which do not declare a field.
+        if not (
+            isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name)
+        ):
+            continue
+        if _is_class_var_annotation(child.annotation):
+            continue
+        if _is_field_without_init(child.value):
+            continue
+        names.append(child.target.id)
+    return tuple(names)
+
+
 class AstValidator(validate.Validator):
     """
     Overrides the :class:`Validator` to work entirely with the AST.
@@ -123,9 +267,22 @@ class AstValidator(validate.Validator):
         if self.is_function_or_method:
             params = extract_signature(self.node, self.ancestry[-1])
         elif self.is_class:
+            # A flag is needed because an empty ``params`` does not mean that
+            # ``__init__`` is missing: ``def __init__(self)`` also gives ``()``.
+            has_explicit_init = False
             for child in self.node.body:
                 if isinstance(child, ast.FunctionDef) and child.name == "__init__":
                     params = extract_signature(child, self.node)
+                    has_explicit_init = True
+            # The ``__init__`` of a dataclass is generated when the module is
+            # imported, so it does not exist in the AST. Its parameters are the
+            # fields declared in the class body. An ``__init__`` written in the
+            # class body takes precedence, because ``dataclass`` keeps it.
+            if not has_explicit_init and any(
+                _is_dataclass_decorator(decorator)
+                for decorator in self.node.decorator_list
+            ):
+                params = _dataclass_field_names(self.node)
         return params
 
     @property
