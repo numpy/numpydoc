@@ -1,5 +1,6 @@
 """Test the numpydoc validate pre-commit hook."""
 
+import ast
 import importlib.resources
 import inspect
 import re
@@ -8,7 +9,117 @@ from pathlib import Path
 import pytest
 
 import numpydoc
-from numpydoc.hooks.validate_docstrings import run_hook
+from numpydoc.hooks.validate_docstrings import AstValidator, run_hook
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            """
+            from dataclasses import dataclass, field, InitVar, KW_ONLY
+            from typing import ClassVar
+
+            @dataclass
+            class Example:
+                count: int
+                starting_value: InitVar[int]
+                category: ClassVar[str] = "common"
+                cached: int = field(init=False)
+                _: KW_ONLY
+                label: str = "default"
+            """,
+            ("count", "starting_value", "label"),
+        ),
+        (
+            """
+            import dataclasses as dc
+
+            @dc.dataclass(kw_only=True)
+            class Example:
+                label: str = "default"
+                priority: int = dc.field(kw_only=False)
+            """,
+            ("priority", "label"),
+        ),
+        (
+            """
+            from dataclasses import dataclass
+
+            @dataclass
+            class Example:
+                count: int
+
+                def __init__(self, value):
+                    self.count = value
+            """,
+            ("value",),
+        ),
+        (
+            """
+            from dataclasses import dataclass
+
+            @dataclass(init=False)
+            class Example:
+                count: int
+            """,
+            (),
+        ),
+        (
+            """
+            from another_module import dataclass
+
+            @dataclass
+            class Example:
+                count: int
+            """,
+            (),
+        ),
+    ],
+)
+def test_dataclass_signature_parameters(source, expected, tmp_path):
+    """Use constructor fields for PR02 without importing the target module."""
+    module = ast.parse(inspect.cleandoc(source))
+    validator = AstValidator(
+        ast_node=module.body[-1],
+        filename=tmp_path / "example.py",
+        obj_name="Example",
+        ancestry=[module],
+    )
+    assert validator.signature_parameters == expected
+
+
+def test_dataclass_unknown_parameters(tmp_path):
+    """Report PR02 for a misspelled parameter, not for a dataclass field."""
+    module = ast.parse(
+        inspect.cleandoc(
+            '''
+            from dataclasses import dataclass
+
+            @dataclass
+            class Example:
+                """Count entries.
+
+                Parameters
+                ----------
+                count : int
+                    Number of entries.
+                colour : str
+                    Not a constructor field.
+                """
+                count: int
+            '''
+        )
+    )
+    validator = AstValidator(
+        ast_node=module.body[-1],
+        filename=tmp_path / "example.py",
+        obj_name="Example",
+        ancestry=[module],
+    )
+    assert validator.parameter_mismatches == [
+        ("PR02", "Unknown parameters {'colour'}"),
+    ]
 
 
 @pytest.fixture
