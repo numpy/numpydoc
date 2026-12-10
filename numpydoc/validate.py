@@ -784,35 +784,35 @@ def validate(obj_name, validator_cls=None, **validator_kwargs):
 
     for param, kind_desc in doc.doc_all_parameters.items():
         if not param.startswith("*"):  # Check can ignore var / kwargs
-            if not doc.parameter_type(param):
+            param_type = doc.parameter_type(param)
+            if not param_type:
                 if ":" in param:
                     errs.append(error("PR10", param_name=param.split(":")[0]))
                 else:
                     errs.append(error("PR04", param_name=param))
             else:
-                if doc.parameter_type(param)[-1] == ".":
+                if param_type[-1] == ".":
                     errs.append(error("PR05", param_name=param))
                 # skip common_type_error checks when the param type is a set of
-                # options
-                if "{" in doc.parameter_type(param):
-                    continue
-                common_type_errors = [
-                    ("integer", "int"),
-                    ("boolean", "bool"),
-                    ("string", "str"),
-                ]
-                # Keep qualified names such as np.integer intact.
-                type_names = re.findall(r"\w+(?:\.\w+)*", doc.parameter_type(param))
-                for wrong_type, right_type in common_type_errors:
-                    if wrong_type in type_names:
-                        errs.append(
-                            error(
-                                "PR06",
-                                param_name=param,
-                                right_type=right_type,
-                                wrong_type=wrong_type,
+                # options; the description checks below still apply
+                if "{" not in param_type:
+                    common_type_errors = [
+                        ("integer", "int"),
+                        ("boolean", "bool"),
+                        ("string", "str"),
+                    ]
+                    # Keep qualified names such as np.integer intact.
+                    type_names = re.findall(r"\w+(?:\.\w+)*", param_type)
+                    for wrong_type, right_type in common_type_errors:
+                        if wrong_type in type_names:
+                            errs.append(
+                                error(
+                                    "PR06",
+                                    param_name=param,
+                                    right_type=right_type,
+                                    wrong_type=wrong_type,
+                                )
                             )
-                        )
         errs.extend(_check_desc(kind_desc[1], "PR07", "PR08", "PR09", param_name=param))
 
     if doc.is_function_or_method:
