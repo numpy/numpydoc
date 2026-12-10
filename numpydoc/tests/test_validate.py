@@ -1012,7 +1012,7 @@ class BadParameters:
 
     def option_set_bad_description(self, kind):
         """
-        Forgets to capitalize and to end with a period, with an options set type.
+        Forgets to capitalize and to end with a period, with a set of options as the type.
 
         Parameters
         ----------
