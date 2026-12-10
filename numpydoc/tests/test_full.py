@@ -3,8 +3,6 @@ import re
 import shutil
 
 import pytest
-from docutils import __version__ as docutils_version
-from packaging import version
 from sphinx.application import Sphinx
 from sphinx.util.docutils import docutils_namespace
 
@@ -90,15 +88,30 @@ def test_reference(sphinx_app, html_file, expected_length):
     with open(op.join(out_dir, *html_file)) as fid:
         html = fid.read()
 
-    # TODO: This check can be removed when the minimum supported docutils version
-    # for numpydoc is docutils>=0.18
-    pattern = (
-        'role="doc-backlink"'
-        if version.parse(docutils_version) >= version.parse("0.18")
-        else 'class="fn-backref"'
+    reference_list = re.findall(
+        r'<a role="doc-backlink" href="\#id\d+">(.*)<\/a>', html
     )
-    reference_list = re.findall(rf'<a {pattern} href="\#id\d+">(.*)<\/a>', html)
 
     assert len(reference_list) == expected_length
     for ref in reference_list:
         assert "-" not in ref  # Bad reference if it contains "-" e.g. R1896e33633d5-1
+
+
+def test_process_docstring_priority(sphinx_app):
+    """Test that numpydoc renders docstrings at priority 500.
+
+    ``setup()`` connects ``mangle_docstrings`` to Sphinx's
+    ``autodoc-process-docstring`` event with an explicit priority of 500, and
+    install.rst documents that value. Projects such as SciPy rely on it: they
+    connect their own handler at a higher priority so that it changes the text
+    numpydoc produced. This test fails if the priority changes.
+    """
+    from numpydoc.numpydoc import mangle_docstrings
+
+    listeners = sphinx_app.events.listeners["autodoc-process-docstring"]
+    priorities = [
+        listener.priority
+        for listener in listeners
+        if listener.handler is mangle_docstrings
+    ]
+    assert priorities == [500]

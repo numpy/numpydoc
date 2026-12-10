@@ -25,7 +25,7 @@ def validate_object(import_path: str) -> int:
     results = validate(import_path)
     for err_code, err_desc in results["errors"]:
         exit_status += 1
-        print(":".join([import_path, err_code, err_desc]))
+        print(f"{import_path}:{err_code}:{err_desc}")
     return exit_status
 
 

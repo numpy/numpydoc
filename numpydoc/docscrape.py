@@ -220,6 +220,13 @@ class NumpyDocString(Mapping):
             else:
                 yield name, self._strip(data[2:])
 
+    # Matches a parameter line that is missing the space before its colon,
+    # such as "name: type" or "x1, x2: type". Each name may start with * or **
+    # so that "*args: tuple" and "*args, **kwargs: dict" also match. The star
+    # pattern appears twice: once for the first name and once for each name
+    # after a comma.
+    _missing_colon_space_rgx = re.compile(r"^\*{0,2}\w+(\s*,\s*\*{0,2}\w+)*: ")
+
     def _parse_param_list(self, content, single_element_is_type=False):
         content = dedent_lines(content)
 
@@ -235,6 +242,17 @@ class NumpyDocString(Mapping):
                 # much. So, we compact any run of 2+ whitespace.
                 arg_type = re.sub(r"\s{2,}", " ", arg_type_w_whitespace)
             else:
+                # Only warn when what precedes ": " looks like parameter
+                # name(s), so that prose like ".. note:: ..." or
+                # "Implementation note: ..." that ended up in a parameter
+                # section does not trigger a misleading warning.
+                if not single_element_is_type and self._missing_colon_space_rgx.match(
+                    header
+                ):
+                    self._error_location(
+                        f"Parameter {header!r} has no space before the colon",
+                        error=False,
+                    )
                 # NOTE: param line with single element should never have a
                 # a " :" before the description line, so this should probably
                 # warn.
@@ -640,10 +658,7 @@ class ClassDoc(NumpyDocString):
             try:
                 from sphinx.ext.autodoc._sentinels import EMPTY
             except ImportError:
-                try:
-                    from sphinx.ext.autodoc import EMPTY
-                except ImportError:
-                    EMPTY = object()
+                from sphinx.ext.autodoc import EMPTY
         else:
             ALL = object()
             EMPTY = object()

@@ -231,7 +231,7 @@ class Validator:
 
     @property
     def name(self):
-        return ".".join([self.obj.__module__, self.obj.__name__])
+        return f"{self.obj.__module__}.{self.obj.__name__}"
 
     @staticmethod
     def _load_obj(name):
@@ -801,8 +801,10 @@ def validate(obj_name, validator_cls=None, **validator_kwargs):
                     ("boolean", "bool"),
                     ("string", "str"),
                 ]
+                # Keep qualified names such as np.integer intact.
+                type_names = re.findall(r"\w+(?:\.\w+)*", doc.parameter_type(param))
                 for wrong_type, right_type in common_type_errors:
-                    if wrong_type in set(re.split(r"\W", doc.parameter_type(param))):
+                    if wrong_type in type_names:
                         errs.append(
                             error(
                                 "PR06",

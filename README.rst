@@ -17,7 +17,7 @@ docstrings formatted according to the NumPy documentation format.
 The extension also adds the code description directives
 ``np:function``, ``np-c:function``, etc.
 
-numpydoc requires Python 3.10+ and sphinx 6+.
+numpydoc requires Python 3.10+ and sphinx 8+.
 
 For usage information, please refer to the `documentation
 <https://numpydoc.readthedocs.io/>`_.
@@ -26,3 +26,6 @@ The `numpydoc docstring guide
 <https://numpydoc.readthedocs.io/en/latest/format.html>`_ explains how
 to write docs formatted for this extension, and the `user guide
 <https://numpydoc.readthedocs.io>`_ explains how to use it with Sphinx.
+
+Contributions are welcome! See `CONTRIBUTING.md
+<https://github.com/numpy/numpydoc/blob/main/CONTRIBUTING.md>`_ for details.

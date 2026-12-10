@@ -5,7 +5,7 @@ Getting started
 Installation
 ============
 
-This extension requires Python 3.10+, sphinx 6+ and is available from:
+This extension requires Python 3.10+, sphinx 8+ and is available from:
 
 * `numpydoc on PyPI <http://pypi.python.org/pypi/numpydoc>`_
 * `numpydoc on GitHub <https://github.com/numpy/numpydoc/>`_
@@ -165,3 +165,27 @@ numpydoc_validation_overrides : dict
     ``numpydoc_validation_checks`` is not an empty set. Use
     :ref:`inline ignore comments <inline_ignore_comments>` to turn off
     specific checks for parts of your code.
+
+Post-processing numpydoc output
+===============================
+
+numpydoc renders docstrings in a handler for Sphinx's
+`autodoc-process-docstring
+<https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html#event-autodoc-process-docstring>`__
+event that is connected at priority 500 (Sphinx's default). To modify the
+reStructuredText that numpydoc produces, connect your own handler at a higher
+priority so that it runs afterward. For example, to strip the seeds from ``np.random.default_rng(...)``
+calls in rendered examples (including any ``plot::`` blocks added by
+``numpydoc_use_plots``) so that readers do not copy them::
+
+    import re
+
+    _RNG_SEED_RE = re.compile(r"np\.random\.default_rng\((0x[0-9A-F]+|\d+)\)", re.I)
+
+
+    def strip_rng_seeds(app, what, name, obj, options, lines):
+        lines[:] = [_RNG_SEED_RE.sub("np.random.default_rng()", line) for line in lines]
+
+
+    def setup(app):
+        app.connect("autodoc-process-docstring", strip_rng_seeds, priority=600)
