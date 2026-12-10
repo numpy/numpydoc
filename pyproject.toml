@@ -28,7 +28,7 @@ classifiers = [
     'Topic :: Documentation',
 ]
 dependencies = [
-    'sphinx>=6',
+    'sphinx>=8',
     "tomli>=1.1.0;python_version<'3.11'",
 ]
 
@@ -53,7 +53,7 @@ doc = [
     'numpy>=1.22',
     'matplotlib>=3.5',
     'pydata-sphinx-theme>=0.13.3',
-    'sphinx>=7',
+    'sphinx>=8',
     'intersphinx_registry',
 ]
 test = [

@@ -11,17 +11,16 @@ on:
     branches: [main]
 
 jobs:
-  test-oldsphinx:
-    runs-on: ${{ matrix.os }}-latest
+  test-sphinx:
+    runs-on: ubuntu-latest
     # These jobs usually finish in 1 to 3 minutes, but the apt-get step that
     # installs TeX sometimes hangs for over an hour. 20 minutes leaves room for
     # a slow but healthy run and stops a hung one early.
     timeout-minutes: 20
     strategy:
       matrix:
-        os: [Ubuntu]
-        python-version: ["3.10", "3.11"]
-        sphinx-version: ["sphinx<7", "sphinx<8", "sphinx<9"]
+        python-version: ["3.12"]
+        sphinx-version: ["sphinx==8", "sphinx>=9"]
     defaults:
       run:
         shell: bash -eo pipefail {0}
@@ -73,7 +72,7 @@ jobs:
     strategy:
       matrix:
         os: ["ubuntu", "macos", "windows"]
-        python-version: ["3.12", "3.13", "3.14"]
+        python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
         with:
