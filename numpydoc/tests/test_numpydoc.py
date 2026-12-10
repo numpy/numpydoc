@@ -1,4 +1,6 @@
+import warnings
 from collections import defaultdict
+from collections.abc import Mapping
 from copy import deepcopy
 from io import StringIO
 from pathlib import PosixPath
@@ -117,6 +119,32 @@ A top section before
     lines = [x.strip() for x in lines]
     assert ("rpartition" in lines) is has_rpartition
     assert ("upper" in lines) is has_upper
+
+
+def test_mangle_docstrings_does_not_use_deprecated_options_mapping():
+    class DeprecatedMappingOptions(Mapping):
+        def __init__(self):
+            self.exclude_members = {"upper"}
+
+        def __getitem__(self, key):
+            warnings.warn("mapping interface used", DeprecationWarning, stacklevel=2)
+            return vars(self)[key]
+
+        def __iter__(self):
+            warnings.warn("mapping interface used", DeprecationWarning, stacklevel=2)
+            return iter(vars(self))
+
+        def __len__(self):
+            return len(vars(self))
+
+    lines = [".. autoclass:: str"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        mangle_docstrings(
+            MockApp(), "class", "str", str, DeprecatedMappingOptions(), lines
+        )
+
+    assert "upper" not in [line.strip() for line in lines]
 
 
 def test_mangle_docstrings_inherited_class_members():
@@ -346,10 +374,18 @@ def test_mangle_skip_exclude_files(exclude_files, has_warnings):
     """
     Check that the regex expressions in numpydoc_validation_files_exclude
     are correctly used to skip checks on files that match the patterns.
+
+    Excluded files must still be rendered by numpydoc; only validation is skipped.
     """
 
     def process_something_noop_function():
-        """Process something."""
+        """Process something.
+
+        Returns
+        -------
+        None
+            Nothing.
+        """
 
     app = MockApp()
     app.config.numpydoc_validation_checks = {"all"}
@@ -366,14 +402,18 @@ def test_mangle_skip_exclude_files(exclude_files, has_warnings):
     logging.setup(app, status, warning)
 
     # Simulate a file that matches the exclude pattern
+    lines = process_something_noop_function.__doc__.split("\n")
     mangle_docstrings(
         app,
         "function",
         process_something_noop_function.__name__,
         process_something_noop_function,
         None,
-        process_something_noop_function.__doc__.split("\n"),
+        lines,
     )
+
+    # The docstring is rendered whether or not the file is excluded
+    assert ":Returns:" in lines
 
     # Are warnings generated?
     print(warning.getvalue())

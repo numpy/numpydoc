@@ -13,6 +13,10 @@ on:
 jobs:
   test-sphinx:
     runs-on: ubuntu-latest
+    # These jobs usually finish in 1 to 3 minutes, but the apt-get step that
+    # installs TeX sometimes hangs for over an hour. 20 minutes leaves room for
+    # a slow but healthy run and stops a hung one early.
+    timeout-minutes: 20
     strategy:
       matrix:
         python-version: ["3.12"]
@@ -21,10 +25,12 @@ jobs:
       run:
         shell: bash -eo pipefail {0}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -62,15 +68,18 @@ jobs:
 
   test:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         os: ["ubuntu", "macos", "windows"]
         python-version: ["3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -110,15 +119,18 @@ jobs:
 
   prerelease:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         os: [ubuntu]
         python-version: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -155,11 +167,14 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
@@ -184,15 +199,18 @@ jobs:
 
   test-sdist:
     runs-on: ${{ matrix.os }}-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         os: [ubuntu]
         python-version: ["3.14"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 

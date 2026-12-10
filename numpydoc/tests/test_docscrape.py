@@ -207,6 +207,88 @@ def test_parameters(doc):
     assert desc[0].startswith("The type and size")
 
 
+def test_parameter_missing_space_before_colon_warns():
+    doc = """
+    Parameters
+    ----------
+    val: int
+        Input value.
+    """
+    with pytest.warns(UserWarning, match="space before the colon"):
+        params = NumpyDocString(doc)["Parameters"]
+    assert params == [("val: int", "", ["Input value."])]
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "x1, x2: array_like",
+        "*args: tuple",
+        "**kwargs: dict, optional",
+        "default:  any Python object (default=None)",
+    ],
+)
+def test_parameter_missing_space_before_colon_warns_variants(header):
+    """Test that a parameter line missing the space before its colon warns.
+
+    A parameter line is the ``name : type`` line that starts each entry in a
+    Parameters section. When it is written as ``name: type`` instead, numpydoc
+    warns "Parameter '...' has no space before the colon". The warning must fire
+    for every valid form of parameter name (comma-separated names, ``*args`` and
+    ``**kwargs``) and when extra spaces follow the colon.
+    """
+    doc = f"""
+    Parameters
+    ----------
+    {header}
+        Input value.
+    """
+    with pytest.warns(UserWarning, match="space before the colon"):
+        NumpyDocString(doc)
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        ".. note:: You must specify exactly one of deg or rad.",
+        "Implementation note: this function creates an intermediate graph",
+    ],
+)
+def test_parameter_prose_with_colon_does_not_warn(header):
+    """Test that prose in a Parameters section does not warn.
+
+    Some projects put notes in a Parameters section, such as ".. note:: ..." or
+    "Implementation note: ...". These contain ": " but are not parameter lines,
+    so they must not trigger the "Parameter '...' has no space before the colon"
+    warning. Turning all warnings into errors makes any warning fail the test.
+    """
+    doc = f"""
+    Parameters
+    ----------
+    val : int
+        Input value.
+
+    {header}
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        NumpyDocString(doc)
+
+
+def test_type_continuation():
+    doc = NumpyDocString("""
+    Parameters
+    ----------
+    foo : a type that goes across \
+          multiple lines
+        This is the description line.
+    """)
+    arg, arg_type, desc = doc["Parameters"][0]
+    assert arg == "foo"
+    assert arg_type == "a type that goes across multiple lines"
+    assert desc[0] == "This is the description line."
+
+
 def test_other_parameters(doc):
     assert len(doc["Other Parameters"]) == 1
     assert [n for n, _, _ in doc["Other Parameters"]] == ["spam"]
@@ -1339,7 +1421,7 @@ def test_class_members_doc_sphinx():
             * hello
             * world
 
-        :obj:`an_attribute <an_attribute>` : float
+        :obj:`an_attribute <.an_attribute>` : float
             Test attribute
 
         **no_docstring** : str
@@ -1348,13 +1430,13 @@ def test_class_members_doc_sphinx():
         **no_docstring2** : str
             ..
 
-        :obj:`multiline_sentence <multiline_sentence>`
+        :obj:`multiline_sentence <.multiline_sentence>`
             This is a sentence.
 
-        :obj:`midword_period <midword_period>`
+        :obj:`midword_period <.midword_period>`
             The sentence for numpy.org.
 
-        :obj:`no_period <no_period>`
+        :obj:`no_period <.no_period>`
             This does not have a period
 
     .. rubric:: Methods
@@ -1401,7 +1483,7 @@ def test_class_attributes_as_member_list():
 
     attr_doc = """:Attributes:
 
-    :obj:`an_attribute <an_attribute>`
+    :obj:`an_attribute <.an_attribute>`
         Test attribute"""
 
     assert attr_doc in str(SphinxClassDoc(Foo))
@@ -1417,6 +1499,31 @@ def test_class_attributes_as_member_list():
     cfg = dict(attributes_as_param_list=False)
     assert attr_doc2 in str(SphinxClassDoc(Foo, config=cfg))
     assert "Another description" not in str(SphinxClassDoc(Foo, config=cfg))
+
+
+def test_attribute_link_is_class_scoped():
+    class Foo:
+        """
+        Class docstring.
+
+        Attributes
+        ----------
+        identity
+            Another description that is not used.
+
+        """
+
+        @property
+        def identity(self):
+            """Test attribute"""
+            return
+
+    attr_doc = """:Attributes:
+
+    :obj:`identity <.identity>`
+        Test attribute"""
+
+    assert attr_doc in str(SphinxClassDoc(Foo))
 
 
 def test_templated_sections():
@@ -1445,7 +1552,7 @@ def test_templated_sections():
 
 
 def test_nonstandard_property():
-    # test discovery of a property that does not satisfy isinstace(.., property)
+    # test discovery of a property that does not satisfy isinstance(.., property)
 
     class SpecialProperty:
         def __init__(self, axis=0, doc=""):

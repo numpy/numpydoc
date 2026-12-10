@@ -206,7 +206,7 @@ class NumpyDocString(Mapping):
 
             section += self._doc.read_to_next_empty_line()
 
-        return section
+        return dedent_lines(section)
 
     def _read_sections(self):
         while not self._doc.eof():
@@ -220,15 +220,39 @@ class NumpyDocString(Mapping):
             else:
                 yield name, self._strip(data[2:])
 
+    # Matches a parameter line that is missing the space before its colon,
+    # such as "name: type" or "x1, x2: type". Each name may start with * or **
+    # so that "*args: tuple" and "*args, **kwargs: dict" also match. The star
+    # pattern appears twice: once for the first name and once for each name
+    # after a comma.
+    _missing_colon_space_rgx = re.compile(r"^\*{0,2}\w+(\s*,\s*\*{0,2}\w+)*: ")
+
     def _parse_param_list(self, content, single_element_is_type=False):
         content = dedent_lines(content)
+
         r = Reader(content)
         params = []
         while not r.eof():
             header = r.read().strip()
             if " : " in header:
-                arg_name, arg_type = header.split(" : ", maxsplit=1)
+                arg_name, arg_type_w_whitespace = header.split(" : ", maxsplit=1)
+
+                # Strip extra spaces from backslash-continued parameter type
+                # lines. Continuation lines are indented, although we don't know by how
+                # much. So, we compact any run of 2+ whitespace.
+                arg_type = re.sub(r"\s{2,}", " ", arg_type_w_whitespace)
             else:
+                # Only warn when what precedes ": " looks like parameter
+                # name(s), so that prose like ".. note:: ..." or
+                # "Implementation note: ..." that ended up in a parameter
+                # section does not trigger a misleading warning.
+                if not single_element_is_type and self._missing_colon_space_rgx.match(
+                    header
+                ):
+                    self._error_location(
+                        f"Parameter {header!r} has no space before the colon",
+                        error=False,
+                    )
                 # NOTE: param line with single element should never have a
                 # a " :" before the description line, so this should probably
                 # warn.
@@ -570,6 +594,8 @@ class NumpyDocString(Mapping):
 
 def dedent_lines(lines):
     """Deindent a list of lines maximally"""
+    if not lines:
+        return lines
     return textwrap.dedent("\n".join(lines)).split("\n")
 
 

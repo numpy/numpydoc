@@ -1,3 +1,4 @@
+import sys
 import warnings
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -55,6 +56,18 @@ def test_no_file():
     """Test that validation can be done on functions made on the fly."""
     # Just a smoke test for now, <list> will have a None filename
     validate.validate("numpydoc.tests.test_validate._DummyList.clear")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="PEP 649 lazy annotations")
+def test_signature_params_with_typechecking_only_annotation():
+    ns = {}
+    exec("def func(a, b=1, *args, **kwargs) -> OnlyUnderTypeChecking: ...", ns)  # noqa: S102
+    assert Validator(get_doc_object(ns["func"])).signature_parameters == (
+        "a",
+        "b",
+        "*args",
+        "**kwargs",
+    )
 
 
 @pytest.mark.parametrize(
@@ -617,7 +630,7 @@ class GoodDocStrings:
         >>> result = 1 + 1
         """
 
-    def parameter_with_wrong_types_as_substrings(self, a, b, c, d, e, f):
+    def parameter_with_wrong_types_as_substrings(self, a, b, c, d, e, f, g):
         r"""
         Ensure PR06 doesn't fail when non-preferable types are substrings.
 
@@ -640,6 +653,8 @@ class GoodDocStrings:
            Some text.
         f : boolClass
            Some text.
+        g : npt.NDArray[np.floating | np.integer]
+           An array of floating-point or integer values.
 
         See Also
         --------
@@ -1033,7 +1048,7 @@ class BadParameters:
 
         Parameters
         ----------
-        kind : list of boolean, integer, float or string
+        kind : list of boolean, integer, np.integer, float or string
             Foo bar baz.
         """
 
@@ -1429,10 +1444,10 @@ class TestValidator:
         base_path = "numpydoc.tests.test_validate"
 
         if klass:
-            base_path = ".".join([base_path, klass])
+            base_path = f"{base_path}.{klass}"
 
         if func:
-            base_path = ".".join([base_path, func])
+            base_path = f"{base_path}.{func}"
 
         return base_path
 
@@ -1511,9 +1526,12 @@ class TestValidator:
         ],
     )
     def test_bad_generic_functions(self, capsys, func):
-        errors = validate_one(
-            self._import_path(klass="BadGenericDocStrings", func=func)
-        )["errors"]
+        path = self._import_path(klass="BadGenericDocStrings", func=func)
+        if func == "plot":
+            with pytest.warns(UserWarning, match="space before the colon"):
+                errors = validate_one(path)["errors"]
+        else:
+            errors = validate_one(path)["errors"]
         assert isinstance(errors, list)
         assert errors
 
@@ -1530,8 +1548,10 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "sections_in_wrong_order",
                 (
-                    "Sections are in the wrong order. Correct order is: Parameters, "
-                    "See Also, Examples",
+                    (
+                        "Sections are in the wrong order. Correct order is: Parameters, "
+                        "See Also, Examples"
+                    ),
                 ),
             ),
             (
@@ -1543,8 +1563,10 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "directives_without_two_colons",
                 (
-                    "reST directives ['versionchanged', 'versionadded', "
-                    "'deprecated'] must be followed by two colons",
+                    (
+                        "reST directives ['versionchanged', 'versionadded', "
+                        "'deprecated'] must be followed by two colons"
+                    ),
                 ),
             ),
             (
@@ -1576,10 +1598,7 @@ class TestValidator:
             (
                 "BadSummaries",
                 "wrong_line",
-                (
-                    "should start in the line immediately after the opening quotes",
-                    "should be placed in the line after the last text",
-                ),
+                ("should be placed in the line after the last text",),
             ),
             ("BadSummaries", "no_punctuation", ("Summary does not end with a period",)),
             (
@@ -1623,8 +1642,10 @@ class TestValidator:
                 "BadParameters",
                 "bad_colon_spacing",
                 (
-                    'Parameter "kind" requires a space before the colon '
-                    "separating the parameter name and type",
+                    (
+                        'Parameter "kind" requires a space before the colon '
+                        "separating the parameter name and type"
+                    ),
                 ),
             ),
             (
@@ -1697,8 +1718,10 @@ class TestValidator:
                 "BadReturns",
                 "named_single_return",
                 (
-                    "The first line of the Returns section should contain only the "
-                    "type, unless multiple values are being returned",
+                    (
+                        "The first line of the Returns section should contain only the "
+                        "type, unless multiple values are being returned"
+                    ),
                 ),
             ),
             (
@@ -1720,18 +1743,22 @@ class TestValidator:
                 "BadGenericDocStrings",
                 "two_linebreaks_between_sections",
                 (
-                    "Double line break found; please use only one blank line to "
-                    "separate sections or paragraphs, and do not leave blank lines "
-                    "at the end of docstrings",
+                    (
+                        "Double line break found; please use only one blank line to "
+                        "separate sections or paragraphs, and do not leave blank lines "
+                        "at the end of docstrings"
+                    ),
                 ),
             ),
             (
                 "BadGenericDocStrings",
                 "linebreak_at_end_of_docstring",
                 (
-                    "Double line break found; please use only one blank line to "
-                    "separate sections or paragraphs, and do not leave blank lines "
-                    "at the end of docstrings",
+                    (
+                        "Double line break found; please use only one blank line to "
+                        "separate sections or paragraphs, and do not leave blank lines "
+                        "at the end of docstrings"
+                    ),
                 ),
             ),
         ],
@@ -1739,7 +1766,10 @@ class TestValidator:
     def test_bad_docstrings(self, capsys, klass, func, msgs):
         with warnings.catch_warnings(record=True) as w:
             result = validate_one(self._import_path(klass=klass, func=func))
-        if len(w):
+        if func == "bad_colon_spacing":
+            assert len(w) == 1
+            assert "space before the colon" in str(w[0].message)
+        elif len(w):
             assert all("Unknown section" in str(ww.message) for ww in w)
         for msg in msgs:
             assert msg in " ".join(err[1] for err in result["errors"])
