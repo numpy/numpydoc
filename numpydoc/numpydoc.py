@@ -342,7 +342,7 @@ def setup(app: SphinxApp, get_doc_object_=get_doc_object):
 
 def update_config(app: SphinxApp, config=None):
     """Update the configuration with default values."""
-    if config is None:  # needed for testing and old Sphinx
+    if config is None:  # when called directly, as in the tests
         config = app.config
     # Do not simply overwrite the `app.config.numpydoc_xref_aliases`
     # otherwise the next sphinx-build will compare the incoming values (without
