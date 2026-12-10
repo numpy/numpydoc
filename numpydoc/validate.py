@@ -676,9 +676,11 @@ def validate(obj_name, validator_cls=None, **validator_kwargs):
                 # cls = Validator._load_obj(f"{doc.name[:-9]}.{cls_name}") ## Alternative
                 cls_doc = Validator(get_doc_object(cls))
             elif isinstance(doc, AstValidator):  # Supports class traversal for ASTs.
-                ancestry = doc.ancestry
-                if len(ancestry) >= 2:  # e.g. module.class.__init__
-                    parent = doc.ancestry[-1]  # Get the parent
+                # The ancestry starts with the module node and ends with the
+                # direct parent of __init__, e.g. [module, class] or
+                # [module, outer_class, inner_class].
+                parent = doc.ancestry[-1]
+                if isinstance(parent, ast.ClassDef):
                     cls_name = ".".join(
                         [
                             getattr(node, "name", node.__module__)

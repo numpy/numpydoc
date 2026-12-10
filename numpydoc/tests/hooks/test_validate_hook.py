@@ -330,3 +330,43 @@ def test_validate_hook_exclude_files_option_setup_cfg(
 
     return_code = run_hook([example_module], config=tmp_path)
     assert return_code == expected_code  # Should not-report/report findings.
+
+
+def test_validate_hook_init_in_function(tmp_path, capsys):
+    """Check that GL08 is reported for an ``__init__`` that is not a method.
+
+    A function named ``__init__`` without a docstring is exempt from GL08 only
+    when its direct parent is a class whose docstring documents the
+    constructor parameters. Here the parent is a documented function, whose
+    docstring must not be used in place of the class docstring.
+    """
+    fpath = tmp_path / "init_in_function.py"
+    fpath.write_text(
+        inspect.cleandoc(
+            '''
+            """Module docstring."""
+
+            def outer(a):
+                """
+                Do nothing.
+
+                Parameters
+                ----------
+                a : int
+                    Not used.
+                """
+
+                def __init__(a):
+                    pass
+            '''
+        )
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.numpydoc_validation]\nchecks = ["all", "ES01", "SA01", "EX01"]\n'
+    )
+
+    return_code = run_hook([str(fpath)], config=tmp_path)
+    assert return_code == 1
+    assert capsys.readouterr().err.strip() == (
+        f"{fpath!s}:13: GL08 The object does not have a docstring"
+    )
