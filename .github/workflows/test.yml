@@ -18,6 +18,7 @@ jobs:
     # a slow but healthy run and stops a hung one early.
     timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12"]
         sphinx-version: ["sphinx==8", "sphinx>=9"]
@@ -70,6 +71,7 @@ jobs:
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         os: ["ubuntu", "macos", "windows"]
         python-version: ["3.13", "3.14"]
@@ -121,6 +123,7 @@ jobs:
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu]
         python-version: ["3.12", "3.13", "3.14"]
@@ -201,6 +204,7 @@ jobs:
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu]
         python-version: ["3.14"]
