@@ -16,6 +16,7 @@ jobs:
   check-type-label:
     name: ensure type label
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - if: "contains( env.LABELS, 'type: ' ) == false"
         run: exit 1
