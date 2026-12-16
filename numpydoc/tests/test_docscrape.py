@@ -369,6 +369,44 @@ b : int
     assert len(doc["Yields"]) == 2
 
 
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+@pytest.mark.parametrize("underline", ["----------", "=========="])
+def test_indented_section_heading(parser, underline):
+    """A literal block's heading must not cause a duplicate-section ValueError."""
+    doc = parser(f"""
+Wrap a function.
+
+Parameters
+----------
+func : callable
+    Function to wrap.
+
+Returns
+-------
+callable
+    The returned function accepts::
+
+        Parameters
+        {underline}
+        message : str
+            Message to print.
+
+Notes
+-----
+The wrapper preserves the original function.
+""")
+    assert doc["Parameters"] == [("func", "callable", ["Function to wrap."])]
+    assert doc["Returns"][0].desc == [
+        "The returned function accepts::",
+        "",
+        "    Parameters",
+        f"    {underline}",
+        "    message : str",
+        "        Message to print.",
+    ]
+    assert doc["Notes"] == ["The wrapper preserves the original function."]
+
+
 def test_section_twice():
     doc_text = """
 Test having a section Notes twice

@@ -139,6 +139,8 @@ class NumpyDocString(Mapping):
     def __init__(self, docstring, config=None):
         orig_docstring = docstring
         docstring = textwrap.dedent(docstring).split("\n")
+        # The opening summary can be unindented while the body is indented.
+        docstring[1:] = dedent_lines(docstring[1:])
 
         self._doc = Reader(docstring)
         self._parsed_data = copy.deepcopy(self.sections)
@@ -170,7 +172,10 @@ class NumpyDocString(Mapping):
         if self._doc.eof():
             return False
 
-        l1 = self._doc.peek().strip()  # e.g. Parameters
+        l1 = self._doc.peek().rstrip()  # e.g. Parameters
+        # Indented headings belong to the surrounding section's content.
+        if l1[0].isspace():
+            return False
 
         if l1.startswith(".. index::"):
             return True
