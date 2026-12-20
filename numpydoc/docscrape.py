@@ -139,8 +139,6 @@ class NumpyDocString(Mapping):
     def __init__(self, docstring, config=None):
         orig_docstring = docstring
         docstring = textwrap.dedent(docstring).split("\n")
-        # The opening summary can be unindented while the body is indented.
-        docstring[1:] = dedent_lines(docstring[1:])
 
         self._doc = Reader(docstring)
         self._parsed_data = copy.deepcopy(self.sections)
@@ -172,10 +170,7 @@ class NumpyDocString(Mapping):
         if self._doc.eof():
             return False
 
-        l1 = self._doc.peek().rstrip()  # e.g. Parameters
-        # Indented headings belong to the surrounding section's content.
-        if l1[0].isspace():
-            return False
+        l1 = self._doc.peek().strip()  # e.g. Parameters
 
         if l1.startswith(".. index::"):
             return True
@@ -205,7 +200,19 @@ class NumpyDocString(Mapping):
     def _read_to_next_section(self):
         section = self._doc.read_to_next_empty_line()
 
-        while not self._is_at_section() and not self._doc.eof():
+        while not self._doc.eof():
+            if section and section[-1].rstrip().endswith("::"):
+                # A literal block can contain headings that belong to its content.
+                last = section[-1]
+                indent = len(last) - len(last.lstrip())
+                self._doc.seek_next_non_empty_line()
+                section += [""] + self._doc.read_to_condition(
+                    lambda line: (
+                        line.strip() and len(line) - len(line.lstrip()) <= indent
+                    )
+                )
+            if self._is_at_section() or self._doc.eof():
+                break
             if not self._doc.peek(-1).strip():  # previous line was empty
                 section += [""]
 

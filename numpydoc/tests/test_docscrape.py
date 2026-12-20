@@ -407,6 +407,36 @@ The wrapper preserves the original function.
     assert doc["Notes"] == ["The wrapper preserves the original function."]
 
 
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+@pytest.mark.parametrize("indent, underline_indent", [(" ", ""), ("    ", "    ")])
+def test_indented_top_level_section(parser, indent, underline_indent):
+    """Recognize unevenly indented headings outside a literal block."""
+    doc = parser(f"""
+Summary.
+
+Parameters
+----------
+x : int
+    Input value.
+
+{indent}Notes
+{underline_indent}-----
+{underline_indent}Additional details.
+""")
+    assert doc["Parameters"] == [("x", "int", ["Input value."])]
+    assert doc["Notes"] == ["Additional details."]
+
+
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+def test_leading_directive_indentation(parser):
+    """Keep directive content indented after Sphinx has cleaned the docstring."""
+    doc = parser(".. deprecated:: 1.0\n   Use another function instead.")
+    assert doc["Summary"] == [
+        ".. deprecated:: 1.0",
+        "   Use another function instead.",
+    ]
+
+
 def test_section_twice():
     doc_text = """
 Test having a section Notes twice
