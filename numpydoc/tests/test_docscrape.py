@@ -369,6 +369,110 @@ b : int
     assert len(doc["Yields"]) == 2
 
 
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+@pytest.mark.parametrize("underline", ["----------", "=========="])
+def test_indented_section_heading(parser, underline):
+    """A literal block's heading must not cause a duplicate-section ValueError."""
+    doc = parser(f"""
+Wrap a function.
+
+Parameters
+----------
+func : callable
+    Function to wrap.
+
+Returns
+-------
+callable
+    The returned function accepts::
+
+        Parameters
+        {underline}
+        message : str
+            Message to print.
+
+Notes
+-----
+The wrapper preserves the original function.
+""")
+    assert doc["Parameters"] == [("func", "callable", ["Function to wrap."])]
+    assert doc["Returns"][0].desc == [
+        "The returned function accepts::",
+        "",
+        "    Parameters",
+        f"    {underline}",
+        "    message : str",
+        "        Message to print.",
+    ]
+    assert doc["Notes"] == ["The wrapper preserves the original function."]
+
+
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+@pytest.mark.parametrize("indent, underline_indent", [(" ", ""), ("    ", "    ")])
+def test_indented_top_level_section(parser, indent, underline_indent):
+    """Recognize unevenly indented headings outside a literal block."""
+    doc = parser(f"""
+Summary.
+
+Parameters
+----------
+x : int
+    Input value.
+
+{indent}Notes
+{underline_indent}-----
+{underline_indent}Additional details.
+""")
+    assert doc["Parameters"] == [("x", "int", ["Input value."])]
+    assert doc["Notes"] == ["Additional details."]
+
+
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+def test_leading_directive_indentation(parser):
+    """Keep directive content indented after Sphinx has cleaned the docstring."""
+    doc = parser(".. deprecated:: 1.0\n   Use another function instead.")
+    assert doc["Summary"] == [
+        ".. deprecated:: 1.0",
+        "   Use another function instead.",
+    ]
+
+
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+def test_literal_block_single_blank_line(parser):
+    """Keep exactly one blank line between a literal block and the next text.
+
+    The blank lines that end a literal block must not be kept in addition to
+    the separator added before the following paragraph, which would leave two
+    empty lines in the parsed section.
+    """
+    doc = parser("""
+Summary.
+
+Notes
+-----
+Example::
+
+    code1
+
+    code2
+
+After the block.
+
+Second paragraph.
+""")
+    assert doc["Notes"] == [
+        "Example::",
+        "",
+        "    code1",
+        "",
+        "    code2",
+        "",
+        "After the block.",
+        "",
+        "Second paragraph.",
+    ]
+
+
 def test_section_twice():
     doc_text = """
 Test having a section Notes twice

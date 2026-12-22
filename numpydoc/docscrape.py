@@ -200,7 +200,24 @@ class NumpyDocString(Mapping):
     def _read_to_next_section(self):
         section = self._doc.read_to_next_empty_line()
 
-        while not self._is_at_section() and not self._doc.eof():
+        while not self._doc.eof():
+            if section and section[-1].rstrip().endswith("::"):
+                # A literal block can contain headings that belong to its content.
+                last = section[-1]
+                indent = len(last) - len(last.lstrip())
+                self._doc.seek_next_non_empty_line()
+                block = self._doc.read_to_condition(
+                    lambda line: (
+                        line.strip() and len(line) - len(line.lstrip()) <= indent
+                    )
+                )
+                # Drop blank lines after the block; the check below adds a
+                # single separator if more content follows.
+                while block and not block[-1].strip():
+                    block.pop()
+                section += [""] + block
+            if self._is_at_section() or self._doc.eof():
+                break
             if not self._doc.peek(-1).strip():  # previous line was empty
                 section += [""]
 
