@@ -437,6 +437,42 @@ def test_leading_directive_indentation(parser):
     ]
 
 
+@pytest.mark.parametrize("parser", [NumpyDocString, SphinxDocString])
+def test_literal_block_single_blank_line(parser):
+    """Keep exactly one blank line between a literal block and the next text.
+
+    The blank lines that end a literal block must not be kept in addition to
+    the separator added before the following paragraph, which would leave two
+    empty lines in the parsed section.
+    """
+    doc = parser("""
+Summary.
+
+Notes
+-----
+Example::
+
+    code1
+
+    code2
+
+After the block.
+
+Second paragraph.
+""")
+    assert doc["Notes"] == [
+        "Example::",
+        "",
+        "    code1",
+        "",
+        "    code2",
+        "",
+        "After the block.",
+        "",
+        "Second paragraph.",
+    ]
+
+
 def test_section_twice():
     doc_text = """
 Test having a section Notes twice

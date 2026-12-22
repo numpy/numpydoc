@@ -206,11 +206,16 @@ class NumpyDocString(Mapping):
                 last = section[-1]
                 indent = len(last) - len(last.lstrip())
                 self._doc.seek_next_non_empty_line()
-                section += [""] + self._doc.read_to_condition(
+                block = self._doc.read_to_condition(
                     lambda line: (
                         line.strip() and len(line) - len(line.lstrip()) <= indent
                     )
                 )
+                # Drop blank lines after the block; the check below adds a
+                # single separator if more content follows.
+                while block and not block[-1].strip():
+                    block.pop()
+                section += [""] + block
             if self._is_at_section() or self._doc.eof():
                 break
             if not self._doc.peek(-1).strip():  # previous line was empty
