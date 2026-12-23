@@ -18,6 +18,97 @@ from .. import docscrape, validate
 from .utils import find_project_root
 
 
+def _dataclass_parameters(node: ast.ClassDef, module: ast.Module) -> tuple[str, ...]:
+    """Infer the generated signature of a dataclass without base classes."""
+    if node.bases or not node.decorator_list:
+        return ()
+
+    imports = {}
+    for statement in module.body:
+        if statement.lineno >= node.lineno:
+            break
+        if isinstance(statement, ast.Import):
+            for alias in statement.names:
+                module_name = alias.name.split(".")[0]
+                imports[alias.asname or module_name] = (
+                    alias.name if alias.asname else module_name
+                )
+        elif (
+            isinstance(statement, ast.ImportFrom)
+            and not statement.level
+            and statement.module
+        ):
+            for alias in statement.names:
+                imports[alias.asname or alias.name] = f"{statement.module}.{alias.name}"
+
+    def qualified_name(expr):
+        if isinstance(expr, ast.Name):
+            return imports.get(expr.id)
+        if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
+            prefix = imports.get(expr.value.id)
+            if prefix:
+                return f"{prefix}.{expr.attr}"
+        return None
+
+    def option(expr, name, default):
+        if isinstance(expr, ast.Call):
+            for keyword in expr.keywords:
+                if keyword.arg == name:
+                    if isinstance(keyword.value, ast.Constant):
+                        return bool(keyword.value.value)
+                    return None
+        return default
+
+    for decorator in node.decorator_list:
+        function = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if qualified_name(function) == "dataclasses.dataclass":
+            break
+    else:
+        return ()
+
+    if not option(decorator, "init", True):
+        return ()
+
+    kw_only = option(decorator, "kw_only", False)
+    positional = []
+    keyword_only = []
+    for statement in node.body:
+        if not isinstance(statement, ast.AnnAssign) or not statement.simple:
+            continue
+        annotation = statement.annotation
+        if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+            try:
+                annotation = ast.parse(annotation.value, mode="eval").body
+            except SyntaxError:
+                pass
+        if isinstance(annotation, ast.Subscript):
+            annotation = annotation.value
+        annotation_name = qualified_name(annotation)
+        if annotation_name == "typing.ClassVar":
+            continue
+        if annotation_name == "dataclasses.KW_ONLY":
+            kw_only = True
+            continue
+
+        field = statement.value
+        is_keyword = kw_only
+        if (
+            isinstance(field, ast.Call)
+            and qualified_name(field.func) == "dataclasses.field"
+        ):
+            init = option(field, "init", True)
+            if init is None:
+                return ()
+            if not init:
+                continue
+            is_keyword = option(field, "kw_only", kw_only)
+        if is_keyword is None:
+            return ()
+        (keyword_only if is_keyword else positional).append(statement.target.id)
+
+    return tuple(positional + keyword_only)
+
+
 class AstValidator(validate.Validator):
     """
     Overrides the :class:`Validator` to work entirely with the AST.
@@ -125,7 +216,9 @@ class AstValidator(validate.Validator):
         elif self.is_class:
             for child in self.node.body:
                 if isinstance(child, ast.FunctionDef) and child.name == "__init__":
-                    params = extract_signature(child, self.node)
+                    return extract_signature(child, self.node)
+            if len(self.ancestry) == 1 and isinstance(self.ancestry[0], ast.Module):
+                return _dataclass_parameters(self.node, self.ancestry[0])
         return params
 
     @property
