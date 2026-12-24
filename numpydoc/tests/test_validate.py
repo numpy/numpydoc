@@ -52,6 +52,27 @@ class _DummyList(list):
     """Dummy list class to test validation."""
 
 
+def _make_local_class():
+    """Create a module-accessible alias to a locally defined class."""
+
+    class LocalClass:
+        """A class with constructor parameters documented in its class docstring.
+
+        Parameters
+        ----------
+        value : int
+            The value stored by the instance.
+        """
+
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+    return LocalClass
+
+
+_LocalClass = _make_local_class()
+
+
 def test_no_file():
     """Test that validation can be done on functions made on the fly."""
     # Just a smoke test for now, <list> will have a None filename
@@ -1469,6 +1490,12 @@ class TestValidator:
             base_path = f"{base_path}.{func}"
 
         return base_path
+
+    def test_local_class_constructor_docstring(self):
+        """Ensure GL08 can resolve an importable alias to a local class."""
+        result = validate_one(self._import_path(klass="_LocalClass", func="__init__"))
+        errors = [code for code, _ in result["errors"]]
+        assert "GL08" not in errors
 
     def test_one_liner(self, capsys):
         result = validate_one(
