@@ -1497,6 +1497,18 @@ class TestValidator:
         errors = [code for code, _ in result["errors"]]
         assert "GL08" not in errors
 
+    def test_local_class_constructor_without_import_path(self):
+        """Ensure GL08 is reported, not an AttributeError, for a local class.
+
+        The Sphinx extension passes a docstring object instead of an import
+        path. The ``<locals>`` part of a local class's qualified name cannot be
+        imported, so the class docstring is not consulted and the constructor
+        without a docstring gets GL08.
+        """
+        result = validate.validate(get_doc_object(_LocalClass.__init__))
+        errors = [code for code, _ in result["errors"]]
+        assert "GL08" in errors
+
     def test_one_liner(self, capsys):
         result = validate_one(
             self._import_path(klass="GoodDocStrings", func="one_liner")
