@@ -669,12 +669,23 @@ def validate(obj_name, validator_cls=None, **validator_kwargs):
             )
 
             if hasattr(doc, "code_obj"):  # All Validator objects have this attr.
-                cls_name = ".".join(
-                    doc.code_obj.__qualname__.split(".")[:-1]
-                )  # Collect all class depths before the constructor.
-                cls = Validator._load_obj(f"{doc.code_obj.__module__}.{cls_name}")
-                # cls = Validator._load_obj(f"{doc.name[:-9]}.{cls_name}") ## Alternative
-                cls_doc = Validator(get_doc_object(cls))
+                qualname = doc.code_obj.__qualname__
+                if "<locals>" not in qualname:
+                    cls_name = ".".join(qualname.split(".")[:-1])
+                    cls_path = f"{doc.code_obj.__module__}.{cls_name}"
+                elif isinstance(obj_name, str):
+                    # A class defined inside a function cannot be imported by
+                    # its qualified name, so use the caller's import path.
+                    cls_path = obj_name.rsplit(".", 1)[0]
+                else:
+                    # A local class reached without an import path (e.g. from
+                    # the Sphinx extension) cannot be loaded, so report GL08.
+                    cls_path = None
+                if cls_path is None:
+                    cls_doc = None
+                else:
+                    cls = Validator._load_obj(cls_path)
+                    cls_doc = Validator(get_doc_object(cls))
             elif isinstance(doc, AstValidator):  # Supports class traversal for ASTs.
                 # The ancestry starts with the module node and ends with the
                 # direct parent of __init__, e.g. [module, class] or

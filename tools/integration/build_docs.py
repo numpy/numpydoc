@@ -52,7 +52,8 @@ class Project:
     #: Regexes for warning *lines* this project cannot avoid under our recipe.
     #: Empty (the default) means warning-free, i.e. built with ``-W``.
     allowed_warnings: tuple[str, ...] = ()
-    #: Distributions to strip from the requirements files before installing.
+    #: Distributions to strip from the requirements files or dependency groups
+    #: before installing.
     exclude_requirements: tuple[str, ...] = ()
     #: Commands run before ``sphinx-build``; ``{python}`` becomes the venv's.
     pre_build: tuple[tuple[str, ...], ...] = ()
@@ -157,7 +158,7 @@ warnings.filterwarnings(
         module="numpy",
         repo="https://github.com/numpy/numpy.git",
         source_dir="doc/source",
-        requirements=(("file", "requirements/doc_requirements.txt"),),
+        requirements=(("group", "doc"),),
         # breathe renders the C-API reference from doxygen XML that only a
         # source build produces; numpy's conf.py drops it cleanly when absent.
         exclude_requirements=("breathe",),
@@ -205,6 +206,15 @@ def run(cmd: list, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, check=True, **kwargs)
 
 
+def _requirement_name(line: str) -> str:
+    """Return the lowercased distribution name a requirement line starts with.
+
+    The name ends at the first version operator, environment marker (``;``),
+    extras bracket, whitespace or comment.
+    """
+    return re.split(r"[<>=!~;\[\s#]", line.strip(), maxsplit=1)[0].lower()
+
+
 def filter_requirements(path: Path, exclude: tuple[str, ...]) -> Path:
     """Write a copy of ``path`` with the ``exclude``-ed distributions removed."""
     if not exclude:
@@ -212,10 +222,34 @@ def filter_requirements(path: Path, exclude: tuple[str, ...]) -> Path:
     kept = [
         line
         for line in path.read_text().splitlines()
-        if re.split(r"[<>=!~;\[\s#]", line.strip(), maxsplit=1)[0].lower()
-        not in exclude
+        if _requirement_name(line) not in exclude
     ]
     out = path.with_name(f"{path.stem}-numpydoc{path.suffix}")
+    out.write_text("\n".join(kept) + "\n")
+    return out
+
+
+def group_requirements(pyproject: Path, group: str, exclude: tuple[str, ...]) -> Path:
+    """Write the PEP 735 ``group`` from ``pyproject`` to a requirements file.
+
+    ``{include-group = ...}`` entries are expanded recursively, and the
+    ``exclude``-ed distributions are left out, which ``--group`` cannot do.
+    """
+    import tomllib  # Python 3.11+; imported here so 3.10 can run the rest.
+
+    groups = tomllib.loads(pyproject.read_text())["dependency-groups"]
+
+    def expand(name: str) -> list[str]:
+        lines = []
+        for entry in groups[name]:
+            if isinstance(entry, dict):
+                lines.extend(expand(entry["include-group"]))
+            else:
+                lines.append(entry)
+        return lines
+
+    kept = [line for line in expand(group) if _requirement_name(line) not in exclude]
+    out = pyproject.with_name(f"{group}-requirements-numpydoc.txt")
     out.write_text("\n".join(kept) + "\n")
     return out
 
@@ -299,6 +333,10 @@ def build(name: str, project: Project) -> int:
     for kind, value in project.requirements:
         if kind == "file":
             req = filter_requirements(checkout / value, project.exclude_requirements)
+            pip("-r", req)
+        elif project.exclude_requirements:
+            pyproject = checkout / "pyproject.toml"
+            req = group_requirements(pyproject, value, project.exclude_requirements)
             pip("-r", req)
         else:
             pip("--group", f"{checkout / 'pyproject.toml'}:{value}")
